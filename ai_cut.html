@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Cut to Premiere XML Converter</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;700&display=swap');
+        
+        body {
+            font-family: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+
+        .drop-zone { 
+            border: 2px dashed #334155; 
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            background: #1e293b;
+        }
+        .drop-zone:hover {
+            border-color: #0ea5e9;
+            background: #1e293b;
+        }
+        .drop-zone.dragover { 
+            border-color: #0ea5e9; 
+            background-color: #0c4a6e; 
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+        }
+
+        /* カスタムスクロールバー */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+
+        .btn-disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="bg-[#0f172a] text-slate-200 min-h-screen p-4 md:p-8">
+    <div class="max-w-5xl mx-auto">
+        <header class="mb-10 flex items-center justify-between">
+            <div>
+                <h1 class="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
+                    <span class="p-1.5 bg-sky-500 rounded-md">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-slate-900" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                            <path d="M4 11a9 9 0 0 1 9 9" /><path d="M4 4a16 16 0 0 1 16 16" /><circle cx="5" cy="19" r="1" />
+                        </svg>
+                    </span>
+                    AI CUT <span class="text-sky-500 font-light">to</span> PREMIERE
+                </h1>
+                <p class="text-slate-400 text-sm mt-1 uppercase tracking-widest font-semibold opacity-60">映像編集者向け XML変換ツール</p>
+            </div>
+            <div class="hidden md:block text-right">
+                <span class="text-[10px] bg-slate-800 text-slate-400 px-2 py-1 rounded border border-slate-700">v2.1 日本語版</span>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <!-- 左カラム: 素材インポート -->
+            <div class="lg:col-span-7 space-y-6">
+                <!-- Template XML Input -->
+                <div class="bg-[#1e293b] p-6 rounded-xl border border-slate-800 shadow-xl">
+                    <div class="flex items-center justify-between mb-4">
+                        <label class="text-xs font-bold text-slate-400 uppercase tracking-tighter">01. 元のXMLテンプレート（Premiereから書き出したもの）</label>
+                    </div>
+                    <div id="dropZoneXml" class="drop-zone p-10 rounded-lg flex flex-col items-center justify-center cursor-pointer group">
+                        <div class="p-3 bg-slate-800 rounded-full group-hover:bg-sky-500/20 transition-colors mb-4">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-slate-400 group-hover:text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                        </div>
+                        <span id="labelXml" class="text-sm font-medium text-slate-300">XMLファイルをドロップして読み込み</span>
+                        <input type="file" id="fileXml" accept=".xml" class="hidden">
+                    </div>
+                    <div class="mt-4">
+                        <details class="group">
+                            <summary class="text-[11px] text-slate-500 cursor-pointer hover:text-sky-400 transition-colors list-none flex items-center gap-1">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg>
+                                またはテキストを直接貼り付け
+                            </summary>
+                            <textarea id="templateXml" class="w-full h-32 mt-3 p-3 text-[11px] font-mono bg-[#0f172a] text-slate-300 border border-slate-700 rounded-lg focus:ring-1 focus:ring-sky-500 outline-none" placeholder="<xmeml>...</xmeml>"></textarea>
+                        </details>
+                    </div>
+                </div>
+
+                <!-- Cut JSON Input -->
+                <div class="bg-[#1e293b] p-6 rounded-xl border border-slate-800 shadow-xl">
+                    <div class="flex items-center justify-between mb-4">
+                        <label class="text-xs font-bold text-slate-400 uppercase tracking-tighter">02. AIカット情報 (JSON)</label>
+                    </div>
+                    <div id="dropZoneJson" class="drop-zone p-10 rounded-lg flex flex-col items-center justify-center cursor-pointer group">
+                        <div class="p-3 bg-slate-800 rounded-full group-hover:bg-sky-500/20 transition-colors mb-4">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-slate-400 group-hover:text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+                            </svg>
+                        </div>
+                        <span id="labelJson" class="text-sm font-medium text-slate-300">JSONファイルをドロップして読み込み</span>
+                        <input type="file" id="fileJson" accept=".json" class="hidden">
+                    </div>
+                    <div class="mt-4">
+                        <details class="group">
+                            <summary class="text-[11px] text-slate-500 cursor-pointer hover:text-sky-400 transition-colors list-none flex items-center gap-1">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" /></svg>
+                                またはテキストを直接貼り付け
+                            </summary>
+                            <textarea id="cutJson" class="w-full h-32 mt-3 p-3 text-[11px] font-mono bg-[#0f172a] text-slate-300 border border-slate-700 rounded-lg focus:ring-1 focus:ring-sky-500 outline-none" placeholder='[{"start": 1.5, "end": 4.2}]'></textarea>
+                        </details>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右カラム: 設定と実行 -->
+            <div class="lg:col-span-5 space-y-6">
+                <!-- Settings Panel -->
+                <div class="bg-[#1e293b] p-6 rounded-xl border border-slate-800 shadow-xl overflow-hidden relative">
+                    <div class="absolute top-0 left-0 w-1 h-full bg-sky-500"></div>
+                    <h2 class="text-xs font-bold text-slate-400 mb-6 uppercase tracking-tighter flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" /></svg>
+                        変換設定
+                    </h2>
+                    
+                    <div class="space-y-5">
+                        <div class="group">
+                            <label class="block text-[11px] text-slate-500 mb-1.5 uppercase font-bold tracking-wider group-focus-within:text-sky-500 transition-colors">シーケンス名</label>
+                            <input type="text" id="sequenceName" value="AI_Cut_Result" class="w-full bg-[#0f172a] border border-slate-700 p-2.5 rounded text-sm text-slate-200 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 outline-none transition-all">
+                        </div>
+                        
+                        <div class="p-3 bg-slate-900/50 rounded-lg border border-slate-800">
+                            <div class="flex items-center justify-between">
+                                <label for="fixAudioDrift" class="text-sm text-slate-300 cursor-pointer">音ズレ補正</label>
+                                <div class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="fixAudioDrift" checked class="sr-only peer">
+                                    <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-sky-500"></div>
+                                </div>
+                            </div>
+                            <p class="text-[10px] text-slate-500 mt-2 italic">端数を整数フレームに丸めてズレを防止します</p>
+                        </div>
+
+                        <!-- Separate Buttons -->
+                        <div class="space-y-3 pt-4">
+                            <button id="generateBtn" class="w-full py-4 bg-slate-700 hover:bg-slate-600 active:bg-slate-800 text-white font-bold rounded-lg transition-all flex items-center justify-center gap-2 border border-slate-600">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" /></svg>
+                                1. XMLを作成
+                            </button>
+
+                            <button id="downloadBtn" class="w-full py-4 bg-sky-600 hover:bg-sky-500 active:bg-sky-700 text-white font-bold rounded-lg transition-all shadow-lg shadow-sky-900/20 flex items-center justify-center gap-2 btn-disabled">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                                2. XMLをダウンロード
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Status Console -->
+                <div id="statusContainer" class="hidden">
+                    <div id="statusMessage" class="p-4 rounded-xl text-[13px] border font-medium flex items-start gap-3">
+                        <!-- Message via JS -->
+                    </div>
+                </div>
+
+                <!-- Info -->
+                <div class="bg-slate-900/30 p-6 rounded-xl border border-slate-800/50">
+                    <h3 class="text-slate-400 font-bold mb-4 text-[11px] uppercase tracking-widest flex items-center gap-2">
+                        ワークフロー
+                    </h3>
+                    <ul class="text-xs text-slate-500 space-y-3 font-medium">
+                        <li class="flex gap-2">
+                            <span class="text-sky-500/50 font-mono">01</span>
+                            <span>素材を1つ配置したPremiereのタイムラインを<b class="text-slate-300">Final Cut Pro XML</b>形式で保存して読み込みます。</span>
+                        </li>
+                        <li class="flex gap-2">
+                            <span class="text-sky-500/50 font-mono">02</span>
+                            <span>AIが解析した<b class="text-slate-300">秒数指定のJSON</b>を読み込みます。</span>
+                        </li>
+                        <li class="flex gap-2">
+                            <span class="text-sky-500/50 font-mono">03</span>
+                            <span>「作成」→「ダウンロード」の順に実行し、できたXMLをPremiereに読み込みます。</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State
+        let generatedXmlBlobUrl = null;
+
+        // DOM Elements
+        const elements = {
+            dropZoneXml: document.getElementById('dropZoneXml'),
+            dropZoneJson: document.getElementById('dropZoneJson'),
+            fileXml: document.getElementById('fileXml'),
+            fileJson: document.getElementById('fileJson'),
+            labelXml: document.getElementById('labelXml'),
+            labelJson: document.getElementById('labelJson'),
+            templateXml: document.getElementById('templateXml'),
+            cutJson: document.getElementById('cutJson'),
+            generateBtn: document.getElementById('generateBtn'),
+            downloadBtn: document.getElementById('downloadBtn'),
+            statusContainer: document.getElementById('statusContainer'),
+            statusMessage: document.getElementById('statusMessage'),
+            sequenceName: document.getElementById('sequenceName')
+        };
+
+        // File handling logic
+        function setupFilePicker(dropZone, fileInput, textArea, label) {
+            dropZone.addEventListener('click', () => fileInput.click());
+            
+            fileInput.addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    handleFile(e.target.files[0], textArea, label);
+                }
+            });
+
+            dropZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropZone.classList.add('dragover');
+            });
+
+            dropZone.addEventListener('dragleave', () => {
+                dropZone.classList.remove('dragover');
+            });
+
+            dropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('dragover');
+                if (e.dataTransfer.files.length > 0) {
+                    handleFile(e.dataTransfer.files[0], textArea, label);
+                }
+            });
+        }
+
+        function handleFile(file, textArea, label) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                textArea.value = e.target.result;
+                label.innerHTML = `<span class="font-bold text-sky-400">📄 ${file.name}</span> 読み込み済み`;
+                resetDownloadState();
+            };
+            reader.readAsText(file);
+        }
+
+        setupFilePicker(elements.dropZoneXml, elements.fileXml, elements.templateXml, elements.labelXml);
+        setupFilePicker(elements.dropZoneJson, elements.fileJson, elements.cutJson, elements.labelJson);
+
+        elements.generateBtn.addEventListener('click', generate);
+        elements.downloadBtn.addEventListener('click', () => {
+            if (generatedXmlBlobUrl) {
+                const a = document.createElement('a');
+                a.href = generatedXmlBlobUrl;
+                a.download = `${elements.sequenceName.value || 'AI_Cut_Result'}.xml`;
+                a.click();
+            }
+        });
+
+        // テキストエリア入力時もリセット
+        elements.templateXml.addEventListener('input', resetDownloadState);
+        elements.cutJson.addEventListener('input', resetDownloadState);
+
+        function resetDownloadState() {
+            if (generatedXmlBlobUrl) {
+                URL.revokeObjectURL(generatedXmlBlobUrl);
+                generatedXmlBlobUrl = null;
+            }
+            elements.downloadBtn.classList.add('btn-disabled');
+            elements.statusContainer.classList.add('hidden');
+        }
+
+        function showMessage(msg, isError = false) {
+            elements.statusContainer.classList.remove('hidden');
+            const el = elements.statusMessage;
+            
+            const icon = isError ? 
+                `<svg class="h-5 w-5 text-red-500" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd" /></svg>` : 
+                `<svg class="h-5 w-5 text-sky-500" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" /></svg>`;
+
+            el.innerHTML = `${icon} <span>${msg}</span>`;
+            el.className = `p-4 rounded-xl text-sm border flex items-center gap-3 animate-in fade-in slide-in-from-top-2 duration-300 ${isError ? 'bg-red-500/10 text-red-400 border-red-500/20' : 'bg-sky-500/10 text-sky-400 border-sky-500/20'}`;
+        }
+
+        function generate() {
+            const xmlText = elements.templateXml.value.trim();
+            const jsonText = elements.cutJson.value.trim();
+            const sequenceName = elements.sequenceName.value || 'AI_Cut_Sequence';
+
+            if (!xmlText || !jsonText) {
+                showMessage("XMLテンプレートとJSONデータの両方を入力してください。", true);
+                return;
+            }
+
+            let cuts;
+            try {
+                cuts = JSON.parse(jsonText);
+            } catch (e) {
+                showMessage("JSONの形式が正しくありません。", true);
+                return;
+            }
+
+            const parser = new DOMParser();
+            const xmlDoc = parser.parseFromString(xmlText, "text/xml");
+            if (xmlDoc.getElementsByTagName("parsererror").length > 0) {
+                showMessage("XMLの解析に失敗しました。正しいXML形式か確認してください。", true);
+                return;
+            }
+
+            const timebase = parseInt(xmlDoc.querySelector('timebase')?.textContent || "30");
+            const ntsc = xmlDoc.querySelector('ntsc')?.textContent || 'TRUE';
+            const originalFile = xmlDoc.querySelector('file');
+
+            if (!originalFile) {
+                showMessage("XMLにファイル情報 (<file>) が見つかりません。素材を置いた状態のXMLを使用してください。", true);
+                return;
+            }
+
+            try {
+                const newXml = document.implementation.createDocument(null, 'xmeml');
+                newXml.documentElement.setAttribute('version', '5');
+                const seq = newXml.createElement('sequence');
+                seq.setAttribute('id', 'sequence-1');
+                newXml.documentElement.appendChild(seq);
+
+                const n = newXml.createElement('name'); n.textContent = sequenceName; seq.appendChild(n);
+                const r = newXml.createElement('rate');
+                const tb = newXml.createElement('timebase'); tb.textContent = timebase;
+                const nt = newXml.createElement('ntsc'); nt.textContent = ntsc;
+                r.appendChild(tb); r.appendChild(nt);
+                seq.appendChild(r.cloneNode(true));
+
+                const media = newXml.createElement('media');
+                const video = newXml.createElement('video');
+                const audio = newXml.createElement('audio');
+                media.appendChild(video); media.appendChild(audio);
+                seq.appendChild(media);
+
+                const vFormat = newXml.createElement('format');
+                const vSample = newXml.createElement('samplecharacteristics');
+                const origSample = xmlDoc.querySelector('video samplecharacteristics');
+                if (origSample) vSample.innerHTML = origSample.innerHTML;
+                vFormat.appendChild(vSample); video.appendChild(vFormat);
+
+                const vTrack = newXml.createElement('track'); video.appendChild(vTrack);
+                const aTrack = newXml.createElement('track'); audio.appendChild(aTrack);
+
+                let timelineStartFrames = 0;
+                cuts.forEach((cut, i) => {
+                    const inF = Math.round(parseFloat(cut.start) * timebase);
+                    const outF = Math.round(parseFloat(cut.end) * timebase);
+                    const dur = outF - inF;
+                    if (dur <= 0) return;
+
+                    const cidV = `clip-${i}-v`;
+                    const cidA = `clip-${i}-a`;
+
+                    const vItem = createClipItem(newXml, {
+                        id: cidV, name: `Cut ${i+1}`, rate: r, inF, outF,
+                        startF: timelineStartFrames, endF: timelineStartFrames + dur,
+                        file: originalFile, type: 'video'
+                    });
+                    vTrack.appendChild(vItem);
+
+                    const aItem = createClipItem(newXml, {
+                        id: cidA, name: `Cut ${i+1}`, rate: r, inF, outF,
+                        startF: timelineStartFrames, endF: timelineStartFrames + dur,
+                        file: originalFile, type: 'audio'
+                    });
+                    aTrack.appendChild(aItem);
+
+                    const lV = `<linkclipref>${cidV}</linkclipref><mediatype>video</mediatype><trackindex>1</trackindex><clipindex>${i+1}</clipindex>`;
+                    const lA = `<linkclipref>${cidA}</linkclipref><mediatype>audio</mediatype><trackindex>1</trackindex><clipindex>${i+1}</clipindex>`;
+                    
+                    const buildL = (xml) => { const el = newXml.createElement('link'); el.innerHTML = xml; return el; };
+                    vItem.appendChild(buildL(lV)); vItem.appendChild(buildL(lA));
+                    aItem.appendChild(buildL(lV)); aItem.appendChild(buildL(lA));
+
+                    timelineStartFrames += dur;
+                });
+
+                const serializer = new XMLSerializer();
+                const blob = new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n' + serializer.serializeToString(newXml)], { type: 'text/xml' });
+                
+                // Set result to state
+                if (generatedXmlBlobUrl) URL.revokeObjectURL(generatedXmlBlobUrl);
+                generatedXmlBlobUrl = URL.createObjectURL(blob);
+                
+                // Update UI
+                elements.downloadBtn.classList.remove('btn-disabled');
+                showMessage(`${cuts.length}個のカットデータの変換が成功しました。「2. XMLをダウンロード」をクリックしてください。`);
+                
+            } catch (err) {
+                showMessage(`エラーが発生しました: ${err.message}`, true);
+            }
+        }
+
+        function createClipItem(doc, p) {
+            const item = doc.createElement('clipitem'); item.setAttribute('id', p.id);
+            const n = doc.createElement('name'); n.textContent = p.name; item.appendChild(n);
+            item.appendChild(p.rate.cloneNode(true));
+            const s = doc.createElement('start'); s.textContent = p.startF; item.appendChild(s);
+            const e = doc.createElement('end'); e.textContent = p.endF; item.appendChild(e);
+            const i = doc.createElement('in'); i.textContent = p.inF; item.appendChild(i);
+            const o = doc.createElement('out'); o.textContent = p.outF; item.appendChild(o);
+            item.appendChild(doc.importNode(p.file, true));
+            if (p.type === 'audio') {
+                const m = doc.createElement('sourcetrack');
+                m.innerHTML = '<mediatype>audio</mediatype><trackindex>1</trackindex>';
+                item.appendChild(m);
+            }
+            return item;
+        }
+    </script>
+</body>
+</html>
